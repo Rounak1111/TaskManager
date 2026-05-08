@@ -1,0 +1,106 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  password_hash String
+  role          String   @default("MEMBER") // ADMIN or MEMBER
+  refresh_token String?
+
+  // Relations
+  ownedProjects   Project[]       @relation("Owner")
+  projectMemberships ProjectMember[]
+  assignedTasks   Task[]          @relation("Assignee")
+  createdTasks    Task[]          @relation("Creator")
+  activityLogs    ActivityLog[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  owner_id    String
+  deadline    DateTime?
+  is_archived Boolean  @default(false)
+
+  // Relations
+  owner    User            @relation("Owner", fields: [owner_id], references: [id], onDelete: Cascade)
+  members  ProjectMember[]
+  tasks    Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([owner_id])
+}
+
+model ProjectMember {
+  id         String   @id @default(uuid())
+  project_id String
+  user_id    String
+
+  // Relations
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([project_id, user_id])
+  @@index([user_id])
+}
+
+model Task {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?
+  project_id    String
+  assignee_id   String?
+  created_by    String
+  status        String   @default("TODO") // TODO, IN_PROGRESS, REVIEW, DONE
+  priority      String   @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  due_date      DateTime?
+  is_deleted    Boolean  @default(false)
+
+  // Relations
+  project  Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  assignee User?   @relation("Assignee", fields: [assignee_id], references: [id], onDelete: SetNull)
+  creator  User    @relation("Creator", fields: [created_by], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([project_id])
+  @@index([assignee_id])
+  @@index([created_by])
+  @@index([is_deleted])
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  user_id     String
+  action      String
+  entity_type String
+  entity_id   String
+
+  // Relations
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([user_id])
+  @@index([createdAt])
+}
